@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apex Store — Shopping Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --page: #dfe7fb;
+    --panel: rgba(255,255,255,.78);
+    --solid: #ffffff;
+    --ink: #111c3d;
+    --muted: #5a6787;
+    --line: rgba(37,71,208,.14);
+    --cobalt: #2f4ff0;
+    --violet: #7b4dff;
+    --sun: #ff8a4c;
+    --bot: #eef2ff;
+    --spring: cubic-bezier(.22,1.4,.36,1);
+  }
+  [data-theme="dark"] {
+    --page: #070b1c;
+    --panel: rgba(16,23,48,.8);
+    --solid: #172042;
+    --ink: #eaf0ff;
+    --muted: #97a3c7;
+    --line: rgba(160,180,255,.15);
+    --bot: #1b254b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Figtree, system-ui, sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    overflow: hidden;
+    transition: background .4s;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* Floating background light */
+  .aurora { position: fixed; inset: 0; pointer-events: none; }
+  .aurora i { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(70px); opacity: .42; animation: drift 18s ease-in-out infinite alternate; }
+  .aurora i:nth-child(1) { background: var(--cobalt); top: -18vmax; left: -12vmax; }
+  .aurora i:nth-child(2) { background: var(--violet); bottom: -22vmax; right: -12vmax; animation-duration: 23s; }
+  .aurora i:nth-child(3) { background: var(--sun); top: 45%; left: 60%; width: 24vmax; height: 24vmax; animation-duration: 15s; }
+  @keyframes drift { to { transform: translate(9vmax, 7vmax) scale(1.18); } }
+
+  .chat {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    height: min(860px, calc(100dvh - 32px));
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    box-shadow: 0 30px 80px -20px rgba(24,39,110,.35);
+    overflow: hidden;
+    animation: arrive .7s var(--spring) both;
+  }
+  @keyframes arrive { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+
+  /* Header with mountain ridge */
+  header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px 30px;
+    color: #fff;
+    background: linear-gradient(120deg, #1a2b8f, var(--cobalt) 50%, var(--violet));
+  }
+  header svg.ridge { position: absolute; left: 0; bottom: -1px; width: 100%; height: 26px; pointer-events: none; }
+  .ridge path { fill: var(--solid); }
+  .ridge path:first-child { opacity: .28; }
+  .title { flex: 1; min-width: 0; }
+  h1 { font-family: "Bricolage Grotesque", Figtree, sans-serif; font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .title p { font-size: .86rem; opacity: .85; margin-top: 3px; }
+  .tool { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 12px; height: 36px; padding: 0 12px; font-size: .84rem; transition: transform .25s var(--spring), background .2s; }
+  .tool:hover { background: rgba(255,255,255,.28); transform: translateY(-2px); }
+
+  /* The guide orb: idle, thinking, answering, error */
+  .orb { --a: var(--sun); --b: #ffd0a8; position: relative; flex: none; width: 48px; height: 48px; animation: float 4s ease-in-out infinite; }
+  .orb::before { content: ""; position: absolute; inset: 0; border-radius: 46% 54% 52% 48% / 50% 46% 54% 50%; background: radial-gradient(circle at 32% 28%, #fff, var(--b) 28%, var(--a) 70%); box-shadow: 0 0 24px var(--a); animation: morph 6s ease-in-out infinite; }
+  .orb::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; border-top-color: #fff; opacity: 0; }
+  body[data-state="thinking"] .orb::after { opacity: .9; animation: spin .8s linear infinite; }
+  body[data-state="thinking"] .orb::before { animation-duration: 1.2s; }
+  body[data-state="answering"] .orb { animation: bounce .55s ease-in-out infinite alternate; }
+  body[data-state="error"] .orb { --a: #e5484d; --b: #ffb3b5; animation: shake .45s 2; }
+  @keyframes float { 50% { transform: translateY(-5px); } }
+  @keyframes morph { 50% { border-radius: 56% 44% 40% 60% / 44% 58% 42% 56%; transform: rotate(40deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes bounce { to { transform: translateY(-5px) scale(1.07); } }
+  @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+  .messages { flex: 1; overflow-y: auto; padding: 12px 20px 20px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; }
+
+  /* Welcome cards */
+  .welcome { margin: auto 0; display: grid; gap: 18px; }
+  .welcome h2 { font-family: "Bricolage Grotesque", Figtree, sans-serif; font-size: clamp(1.5rem, 4.5vw, 2.1rem); letter-spacing: -.03em; line-height: 1.15; max-width: 18ch; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card {
+    position: relative; overflow: hidden; text-align: left; padding: 16px;
+    background: var(--solid); border: 1px solid var(--line); border-radius: 18px;
+    transform: perspective(600px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--lift,0px));
+    transition: transform .2s ease-out, box-shadow .25s;
+    animation: rise .6s var(--spring) backwards;
+  }
+  .card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(180px circle at var(--mx,50%) var(--my,50%), rgba(123,77,255,.2), transparent 70%); opacity: 0; transition: opacity .25s; }
+  .card:hover { --lift: -5px; box-shadow: 0 16px 30px -12px rgba(47,79,240,.45); }
+  .card:hover::before { opacity: 1; }
+  .card b { display: block; font-weight: 600; }
+  .card span { display: block; font-size: .83rem; color: var(--muted); margin-top: 3px; }
+  .card em { display: block; font-style: normal; font-size: 1.5rem; margin-bottom: 8px; transition: transform .35s var(--spring); }
+  .card:hover em { transform: scale(1.25) rotate(-8deg); }
+  @keyframes rise { from { opacity: 0; translate: 0 18px; } }
+
+  .message { position: relative; max-width: 82%; padding: 12px 16px; border-radius: 20px; line-height: 1.55; font-size: .95rem; white-space: pre-wrap; overflow-wrap: anywhere; flex: none; animation: pop .45s var(--spring) both; }
+  .message.user { align-self: flex-end; color: #fff; background: linear-gradient(135deg, var(--cobalt), var(--violet)); border-bottom-right-radius: 6px; transform-origin: bottom right; box-shadow: 0 10px 22px -12px var(--cobalt); }
+  .message.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 6px; transform-origin: bottom left; margin-bottom: 8px; }
+  .message.error { align-self: flex-start; background: #fff0f0; color: #9f1d22; border: 1px solid #f6b9bb; }
+  .message.error button { display: block; margin-top: 8px; border: 1px solid currentColor; background: none; border-radius: 8px; padding: 4px 12px; }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.85); } }
+
+  .copy { position: absolute; right: 8px; bottom: -13px; font-size: .74rem; padding: 3px 10px; border-radius: 99px; background: var(--solid); border: 1px solid var(--line); opacity: 0; translate: 0 -4px; transition: .2s; white-space: normal; }
+  .message.bot:hover .copy, .copy:focus-visible { opacity: 1; translate: 0 0; }
+  @media (hover: none) { .copy { opacity: 1; translate: 0 0; } }
+
+  /* Thinking indicator */
+  .thinking { display: flex; align-items: center; gap: 12px; }
+  .dots { display: flex; gap: 4px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--cobalt); animation: wave 1s ease-in-out infinite; }
+  .dots i:nth-child(2) { background: var(--violet); animation-delay: .14s; }
+  .dots i:nth-child(3) { background: var(--sun); animation-delay: .28s; }
+  @keyframes wave { 30% { transform: translateY(-7px); } }
+  .shimmer { font-size: .87rem; background: linear-gradient(90deg, var(--muted) 35%, var(--ink) 50%, var(--muted) 65%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sweep 1.6s linear infinite; }
+  @keyframes sweep { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+  /* Reply animations */
+  .word { display: inline-block; max-width: 100%; animation: wordRise .4s var(--spring) both; }
+  .focus .word { animation: wordFocus .55s ease-out both; }
+  @keyframes wordRise { from { opacity: 0; transform: translateY(9px); } }
+  @keyframes wordFocus { from { opacity: 0; filter: blur(7px); color: var(--violet); } }
+  .typing::after { content: ""; display: inline-block; width: 8px; height: 1.05em; margin-left: 2px; vertical-align: text-bottom; border-radius: 3px; background: var(--sun); animation: blink .7s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .quick { display: flex; gap: 8px; padding: 6px 20px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .chip { flex: none; background: var(--solid); border: 1px solid var(--line); border-radius: 99px; padding: 7px 14px; font-size: .83rem; transition: transform .25s var(--spring), border-color .2s, box-shadow .2s; }
+  .chip:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--cobalt); box-shadow: 0 8px 16px -8px var(--cobalt); }
+  .chip:disabled { opacity: .5; cursor: default; }
+
+  form { display: flex; gap: 10px; margin: 0 16px 16px; padding: 6px; background: var(--solid); border: 1px solid var(--line); border-radius: 18px; transition: box-shadow .25s, border-color .25s; }
+  form:focus-within { border-color: var(--cobalt); box-shadow: 0 0 0 5px rgba(47,79,240,.16); }
+  input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 10px 12px; font-size: 1rem; }
+  input:focus-visible { outline: none; }
+  .send { position: relative; overflow: hidden; width: 46px; height: 46px; flex: none; border: 0; border-radius: 13px; color: #fff; background: linear-gradient(135deg, var(--cobalt), var(--violet)); display: grid; place-items: center; transition: transform .3s var(--spring), opacity .2s; }
+  .send:hover:not(:disabled) { transform: scale(1.08) rotate(-4deg); }
+  .send:active:not(:disabled) { transform: scale(.92); }
+  .send:disabled { opacity: .45; cursor: default; }
+  .send svg { width: 20px; height: 20px; transition: transform .3s var(--spring); }
+  .send:hover:not(:disabled) svg { transform: translate(2px,-2px); }
+  .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.55); transform: scale(0); animation: ripple .55s ease-out forwards; pointer-events: none; }
+  @keyframes ripple { to { transform: scale(2.6); opacity: 0; } }
+
+  .preview-note { text-align: center; font-size: .78rem; color: var(--muted); padding-bottom: 4px; }
+
+  @media (max-width: 560px) {
+    body { padding: 0; }
+    .chat { height: 100dvh; border-radius: 0; border: 0; }
+    header { flex-wrap: wrap; gap: 10px; }
+    .title { flex: 1 1 calc(100% - 60px); }
+    header .tool { flex: 1; }
+    .title p { display: none; }
+    .cards { grid-template-columns: 1fr; gap: 8px; }
+    .card { padding: 12px 14px; }
+    .card em { display: none; }
+    .welcome { margin: 0; }
+    .message { max-width: 90%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body data-state="idle">
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<main class="chat">
+  <header>
+    <div class="orb" aria-hidden="true"></div>
+    <div class="title">
+      <h1>Apex Store</h1>
+      <p>Products, orders, shipping &amp; returns assistant</p>
+    </div>
+    <label class="sr-only" for="style">Reply animation</label>
+    <select class="tool" id="style" title="Reply animation">
+      <option value="rise" style="color:#111">Rise</option>
+      <option value="focus" style="color:#111">Focus</option>
+      <option value="type" style="color:#111">Typewriter</option>
+    </select>
+    <button class="tool" id="themeBtn" type="button" aria-label="Switch light or dark theme">◐</button>
+    <button class="tool" id="resetBtn" type="button">New chat</button>
+    <svg class="ridge" viewBox="0 0 800 26" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 26V18L90 6l80 12L290 0l110 19 100-12 120 14 90-17 90 13v9Z"/>
+      <path d="M0 26v-4l120-9 90 10 130-12 100 12 130-8 110 9 120-7v9Z"/>
+    </svg>
+  </header>
+
+  <div class="messages" id="messages"></div>
+  <div class="sr-only" id="announcer" aria-live="polite"></div>
+
+  <div class="quick" id="quick">
+    <button class="chip" type="button" data-prompt="What products do you sell?">Product categories</button>
+    <button class="chip" type="button" data-prompt="Can you recommend a product for me?">Recommendations</button>
+    <button class="chip" type="button" data-prompt="How long does delivery take and how much does shipping cost?">Shipping &amp; delivery</button>
+    <button class="chip" type="button" data-prompt="How do I return or exchange an item?">Returns &amp; refunds</button>
+  </div>
+  <div class="preview-note" id="previewNote" hidden>Preview mode: replies are samples, not from your server.</div>
+
+  <form id="chatForm">
+    <label class="sr-only" for="userInput">Your message</label>
+    <input id="userInput" type="text" placeholder="Ask about products, orders, shipping…" autocomplete="off" required />
+    <button class="send" id="sendBtn" type="submit" aria-label="Send message">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/></svg>
+    </button>
+  </form>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const messagesEl = $("messages"), chatForm = $("chatForm"), userInput = $("userInput");
+  const sendBtn = $("sendBtn"), styleSel = $("style"), announcer = $("announcer");
+  const chips = document.querySelectorAll(".chip");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Opened as a local file (or with ?demo): show sample replies so the animations can be previewed.
+  const PREVIEW = location.protocol === "file:" || new URLSearchParams(location.search).has("demo");
+  $("previewNote").hidden = !PREVIEW;
+
+  let busy = false;
+  let session = 0;       // changes on "New chat" so old replies are dropped
+  let controller = null;
+
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const scrollDown = () => (messagesEl.scrollTop = messagesEl.scrollHeight);
+  const nearBottom = () => messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
+
+  function setBusy(value) {
+    busy = value;
+    sendBtn.disabled = value;
+    chips.forEach((c) => (c.disabled = value));
+  }
+
+  function showWelcome() {
+    messagesEl.innerHTML = "";
+    const box = el("div", "welcome");
+    box.append(el("h2", "", "Hello! What can I help you find today?"));
+    const cards = el("div", "cards");
+    [
+      ["🛍️", "Browse products", "See what we sell", "What products do you sell?"],
+      ["✨", "Get a recommendation", "Find something that suits you", "Can you recommend a product for me?"],
+      ["🚚", "Shipping & delivery", "Timing and costs", "How long does delivery take and how much does shipping cost?"],
+      ["↩️", "Returns & refunds", "Return or exchange an item", "How do I return or exchange an item?"],
+    ].forEach(([icon, title, note, prompt], i) => {
+      const card = el("button", "card");
+      card.type = "button";
+      card.style.animationDelay = `${0.15 + i * 0.08}s`;
+      card.append(el("em", "", icon), el("b", "", title), el("span", "", note));
+      card.addEventListener("click", () => sendMessage(prompt));
+      // Tilt toward the pointer, with a spotlight that follows it
+      card.addEventListener("pointermove", (e) => {
+        if (calm || e.pointerType !== "mouse") return;
+        const r = card.getBoundingClientRect();
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        card.style.setProperty("--mx", `${x}px`);
+        card.style.setProperty("--my", `${y}px`);
+        card.style.setProperty("--ry", `${(x / r.width - 0.5) * 10}deg`);
+        card.style.setProperty("--rx", `${(0.5 - y / r.height) * 10}deg`);
+      });
+      card.addEventListener("pointerleave", () => {
+        card.style.removeProperty("--rx");
+        card.style.removeProperty("--ry");
+      });
+      cards.append(card);
+    });
+    box.append(cards);
+    messagesEl.append(box);
+  }
+
+  function appendMessage(text, role) {
+    const div = el("div", `message ${role}`, text);
+    messagesEl.append(div);
+    scrollDown();
+    return div;
+  }
+
+  function showThinking() {
+    const bubble = appendMessage("", "bot thinking");
+    const dots = el("span", "dots");
+    dots.append(el("i"), el("i"), el("i"));
+    const label = el("span", "shimmer", "Reading your question");
+    bubble.append(dots, label);
+    const phrases = ["Putting an answer together", "Still working on it", "Almost there, hopefully"];
+    let i = 0;
+    const timer = setInterval(() => {
+      label.textContent = phrases[Math.min(i++, phrases.length - 1)];
+    }, 2200);
+    return () => { clearInterval(timer); bubble.remove(); };
+  }
+
+  // Animate the reply in. Clicking the bubble skips to the full text.
+  async function reveal(text, mySession) {
+    const style = styleSel.value;
+    const bubble = appendMessage("", `bot ${style}`);
+    const body = el("span");
+    bubble.append(body);
+    let skip = calm;
+    bubble.addEventListener("click", () => (skip = true), { once: true });
+    document.body.dataset.state = "answering";
+
+    const typing = style === "type";
+    const parts = typing ? Array.from(text) : text.split(/(\s+)/);
+    const delay = Math.min(typing ? 18 : 30, 4000 / (parts.length || 1)); // long replies stay quick
+    if (typing) body.className = "typing";
+
+    let shown = 0, start = performance.now();
+    while (shown < parts.length && !skip && mySession === session) {
+      const follow = nearBottom();
+      const due = Math.min(parts.length, Math.floor((performance.now() - start) / delay) + 1);
+      for (; shown < due; shown++) {
+        const part = parts[shown];
+        if (typing || !part.trim()) body.append(part);
+        else body.append(el("span", "word", part));
+      }
+      if (follow) scrollDown();
+      await wait(delay);
+    }
+    if (mySession !== session) return;
+
+    body.className = "";
+    if (shown < parts.length) body.textContent = text;
+    announcer.textContent = text;
+
+    const copy = el("button", "copy", "Copy");
+    copy.type = "button";
+    copy.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try { await navigator.clipboard.writeText(text); copy.textContent = "Copied"; }
+      catch { copy.textContent = "Couldn't copy"; }
+      setTimeout(() => (copy.textContent = "Copy"), 1500);
+    });
+    bubble.append(copy);
+  }
+
+  async function getReply(message, signal) {
+    if (PREVIEW) {
+      await wait(1600);
+      return "This is a sample reply so you can see how answers animate in.\n\nOnce this page is served by your app, the real response from /api/chat will appear here. Try the animation menu at the top, or click a reply while it is appearing to show it all at once.";
+    }
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+      signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    if (typeof data.reply !== "string") throw new Error("The server sent an empty reply. Please try again.");
+    return data.reply;
+  }
+
+  function showError(text, retry) {
+    document.body.dataset.state = "error";
+    const bubble = appendMessage(text, "error");
+    if (retry) {
+      const button = el("button", "", "Try again");
+      button.type = "button";
+      button.addEventListener("click", () => {
+        if (busy) return;
+        bubble.remove();
+        sendMessage(retry, true);
+      });
+      bubble.append(button);
+      scrollDown();
+    }
+  }
+
+  async function sendMessage(text, isRetry = false) {
+    const trimmed = text.trim();
+    if (!trimmed || busy) return;
+    const mySession = session;
+    setBusy(true);
+    messagesEl.querySelector(".welcome")?.remove();
+    if (!isRetry) appendMessage(trimmed, "user");
+    userInput.value = "";
+    userInput.focus({ preventScroll: true });
+    document.body.dataset.state = "thinking";
+    const stopThinking = showThinking();
+    controller = new AbortController();
+    let failed = false;
+
+    try {
+      const reply = await getReply(trimmed, controller.signal);
+      stopThinking();
+      if (mySession === session) await reveal(reply, mySession);
+    } catch (err) {
+      stopThinking();
+      if (mySession === session) {
+        failed = true;
+        const offline = err instanceof TypeError;
+        showError(offline ? "Couldn't reach the server. Check your connection and try again." : err.message, trimmed);
+      }
+    } finally {
+      if (mySession === session) {
+        setBusy(false);
+        if (!failed) document.body.dataset.state = "idle";
+      }
+    }
+  }
+
+  chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendMessage(userInput.value);
+  });
+
+  chips.forEach((chip) => chip.addEventListener("click", () => sendMessage(chip.dataset.prompt)));
+
+  sendBtn.addEventListener("pointerdown", (e) => {
+    if (calm || sendBtn.disabled) return;
+    const r = sendBtn.getBoundingClientRect();
+    const dot = el("span", "ripple");
+    Object.assign(dot.style, { width: "40px", height: "40px", left: `${e.clientX - r.left - 20}px`, top: `${e.clientY - r.top - 20}px` });
+    sendBtn.append(dot);
+    setTimeout(() => dot.remove(), 600);
+  });
+
+  $("resetBtn").addEventListener("click", async () => {
+    session++;
+    controller?.abort();
+    setBusy(true);
+    document.body.dataset.state = "idle";
+    showWelcome();
+    let ok = true;
+    if (!PREVIEW) {
+      try { ok = (await fetch("/api/reset", { method: "POST" })).ok; }
+      catch { ok = false; }
+    }
+    setBusy(false);
+    if (!ok) {
+      messagesEl.innerHTML = "";
+      showError("The screen is clear, but the server didn't reset the chat. Click New chat to try again.");
+    }
+  });
+
+  $("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("apex-theme", root.dataset.theme); } catch {}
+  });
+  let saved = null;
+  try { saved = localStorage.getItem("apex-theme"); } catch {}
+  document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+  showWelcome();
+</script>
+</body>
+</html>
